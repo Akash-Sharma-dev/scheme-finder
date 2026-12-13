@@ -9,7 +9,6 @@ const schemeRoutes = require("./routes/schemeRoutes");
 
 const app = express();
 
-console.log("JWT_SECRET:", process.env.JWT_SECRET);
 
 app.use(cors());
 app.use(express.json());

@@ -46,7 +46,7 @@ function RegisterPage() {
 
       login(data.user, data.token);
       navigate("/form");
-    } catch (error) {
+    } catch {
       setMessage("Server error");
     } finally {
       setLoading(false);
