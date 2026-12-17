@@ -1,133 +1,63 @@
 import { useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
-import { useAuth } from "../context/AuthContext";
+import { Link, Navigate, useNavigate } from "react-router-dom";
+import AuthLayout from "../components/AuthLayout.jsx";
+import { useAuth } from "../context/AuthContext.jsx";
 
-function RegisterPage() {
+export default function RegisterPage() {
+  const { user, register } = useAuth();
   const navigate = useNavigate();
-  const { login } = useAuth();
+  const [form, setForm] = useState({ name: "", email: "", password: "" });
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
 
-  const [formData, setFormData] = useState({
-    name: "",
-    email: "",
-    password: "",
-  });
+  if (user) return <Navigate to="/check" replace />;
 
-  const [message, setMessage] = useState("");
-  const [loading, setLoading] = useState(false);
+  const set = (k) => (e) => setForm({ ...form, [k]: e.target.value });
 
-  const handleChange = (e) => {
-    setFormData((prev) => ({
-      ...prev,
-      [e.target.name]: e.target.value,
-    }));
-  };
-
-  const handleSubmit = async (e) => {
+  const submit = async (e) => {
     e.preventDefault();
-    setMessage("");
-    setLoading(true);
-
+    setError("");
+    if (form.password.length < 6) return setError("Password must be at least 6 characters");
+    setBusy(true);
     try {
-      const res = await fetch("https://scheme-finder-n4b7.onrender.com/api/auth/register", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify(formData),
-      });
-
-      const data = await res.json();
-
-      if (!res.ok) {
-        setMessage(data.message || "Registration failed");
-        setLoading(false);
-        return;
-      }
-
-      login(data.user, data.token);
-      navigate("/form");
-    } catch (error) {
-      setMessage("Server error");
+      await register(form);
+      navigate("/check", { replace: true });
+    } catch (err) {
+      setError(err.message);
     } finally {
-      setLoading(false);
+      setBusy(false);
     }
   };
 
   return (
-    <div className="sf-auth-page">
-      <div className="sf-auth-shell">
-        <div className="sf-auth-left">
-          <div className="sf-auth-badge">Scheme Finder</div>
-          <h1>Create Account</h1>
-          <p>
-            Register once and unlock a cleaner way to discover schemes that
-            match your details and eligibility.
-          </p>
-
-          <div className="sf-auth-points">
-            <div className="sf-auth-point">✓ Quick registration</div>
-            <div className="sf-auth-point">✓ Smart scheme matching</div>
-            <div className="sf-auth-point">✓ Smooth protected access</div>
-          </div>
-        </div>
-
-        <div className="sf-auth-card">
-          <h2>Register</h2>
-          <p className="sf-auth-subtitle">
-            Create account first to use Scheme Finder
-          </p>
-
-          {message && <div className="sf-auth-message">{message}</div>}
-
-          <form onSubmit={handleSubmit} className="sf-auth-form">
-            <div className="sf-auth-field">
-              <label>Full Name</label>
-              <input
-                type="text"
-                name="name"
-                placeholder="Enter name"
-                value={formData.name}
-                onChange={handleChange}
-                required
-              />
-            </div>
-
-            <div className="sf-auth-field">
-              <label>Email Address</label>
-              <input
-                type="email"
-                name="email"
-                placeholder="Enter email"
-                value={formData.email}
-                onChange={handleChange}
-                required
-              />
-            </div>
-
-            <div className="sf-auth-field">
-              <label>Password</label>
-              <input
-                type="password"
-                name="password"
-                placeholder="Enter password"
-                value={formData.password}
-                onChange={handleChange}
-                required
-              />
-            </div>
-
-            <button className="sf-auth-btn" type="submit" disabled={loading}>
-              {loading ? "Please wait..." : "Register"}
-            </button>
-          </form>
-
-          <p className="sf-auth-switch">
-            Already have account? <Link to="/login">Login</Link>
-          </p>
-        </div>
-      </div>
-    </div>
+    <AuthLayout
+      title="Register"
+      subtitle="Create account first to use Scheme Finder"
+      heading="Create Account"
+      text="Register once and unlock a cleaner way to discover schemes that match your details and eligibility."
+      points={["Quick registration", "Smart scheme matching", "Smooth protected access"]}
+    >
+      <form onSubmit={submit} noValidate>
+        {error && <div className="alert">{error}</div>}
+        <label>
+          Full Name
+          <input placeholder="Enter name" value={form.name} onChange={set("name")} autoComplete="name" required />
+        </label>
+        <label>
+          Email Address
+          <input type="email" placeholder="Enter email" value={form.email} onChange={set("email")} autoComplete="email" required />
+        </label>
+        <label>
+          Password
+          <input type="password" placeholder="At least 6 characters" value={form.password} onChange={set("password")} autoComplete="new-password" required />
+        </label>
+        <button className="btn btn-green btn-block" disabled={busy}>
+          {busy ? "Creating account..." : "Register"}
+        </button>
+        <p className="switch">
+          Already have account? <Link to="/login">Login</Link>
+        </p>
+      </form>
+    </AuthLayout>
   );
 }
-
-export default RegisterPage;

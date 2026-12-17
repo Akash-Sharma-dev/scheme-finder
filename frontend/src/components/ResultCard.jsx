@@ -1,27 +1,44 @@
-function ResultCard({ scheme }) {
+export default function ResultCard({ scheme }) {
   return (
-    <div className="sf-result-item">
-      <div className="sf-result-top">
-        <h3>{scheme.name}</h3>
-        <span className="sf-score-pill">Score: {scheme.score}</span>
+    <article className="result">
+      <div className="result-head">
+        <div>
+          <h3>{scheme.name}</h3>
+          <div className="badges">
+            <span className={`badge ${scheme.level === "Central" ? "badge-blue" : "badge-amber"}`}>{scheme.level}</span>
+            {scheme.tags.map((t) => (
+              <span key={t} className="badge">
+                {t}
+              </span>
+            ))}
+            {scheme.preferenceMatch && <span className="badge badge-green">Matches your preference</span>}
+          </div>
+        </div>
       </div>
 
-      <p className="sf-result-reason">
-        <strong>Reason:</strong> {scheme.reason}
+      <p className="benefit">
+        <strong>Benefit:</strong> {scheme.benefit}
       </p>
+      <p className="muted">{scheme.description}</p>
 
-      {scheme.link && (
-        <a
-          href={scheme.link}
-          target="_blank"
-          rel="noreferrer"
-          className="sf-result-link"
-        >
-          Visit Official Website
-        </a>
+      <div className="why">
+        <strong>Why you are eligible</strong>
+        <ul>
+          {scheme.reasons.map((r) => (
+            <li key={r}>{r}</li>
+          ))}
+        </ul>
+      </div>
+
+      {scheme.documents?.length > 0 && (
+        <p className="docs">
+          <strong>Keep ready:</strong> {scheme.documents.join(", ")}
+        </p>
       )}
-    </div>
+
+      <a className="btn btn-green" href={scheme.link} target="_blank" rel="noopener noreferrer">
+        Open Official Website ↗
+      </a>
+    </article>
   );
 }
-
-export default ResultCard;

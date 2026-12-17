@@ -1,80 +1,167 @@
-import { useState } from "react";
-import { useNavigate } from "react-router-dom";
-import Form from "../components/Form";
-import ResultCard from "../components/ResultCard";
-import "../App.css";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { api } from "../api";
+import ResultCard from "../components/ResultCard.jsx";
+import { STATES } from "../utils/states";
 
-function FormPage() {
-  const [results, setResults] = useState([]);
-  const navigate = useNavigate();
+const FALLBACK = {
+  genders: ["Male", "Female", "Other"],
+  categories: ["General", "OBC", "SC", "ST", "EWS"],
+  occupations: ["Student", "Farmer", "Unemployed", "Private Job", "Government Employee", "Self-Employed", "Daily Wage Worker", "Homemaker", "Artisan", "Street Vendor"],
+  preferences: ["Any", "Education", "Health", "Housing", "Agriculture", "Business", "Pension", "Women", "Skill", "Welfare"],
+};
 
-  const user = JSON.parse(localStorage.getItem("schemeUser"));
-  const token = localStorage.getItem("schemeToken");
+const EMPTY = { state: "", gender: "", age: "", income: "", category: "", occupation: "", disability: false, preference: "Any" };
 
-  const handleLogout = () => {
-    localStorage.removeItem("schemeUser");
-    localStorage.removeItem("schemeToken");
-    navigate("/login");
+export default function FormPage() {
+  const [opts, setOpts] = useState(FALLBACK);
+  const [form, setForm] = useState(EMPTY);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [result, setResult] = useState(null);
+  const [filter, setFilter] = useState("All");
+  const resultsRef = useRef(null);
+
+  useEffect(() => {
+    api.options().then(setOpts).catch(() => {});
+  }, []);
+
+  const set = (k) => (e) => setForm({ ...form, [k]: e.target.type === "checkbox" ? e.target.checked : e.target.value });
+
+  const submit = async (e) => {
+    e.preventDefault();
+    setError("");
+    setBusy(true);
+    try {
+      const data = await api.checkSchemes({ ...form, age: Number(form.age), income: Number(form.income) });
+      setResult(data);
+      setFilter("All");
+      setTimeout(() => resultsRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 50);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setBusy(false);
+    }
   };
 
-  if (!token) {
-    navigate("/login");
-    return null;
-  }
+  const tags = useMemo(() => {
+    if (!result) return [];
+    return ["All", ...new Set(result.schemes.flatMap((s) => s.tags))];
+  }, [result]);
+
+  const shown = result ? result.schemes.filter((s) => filter === "All" || s.tags.includes(filter)) : [];
 
   return (
-    <div className="sf-form-page">
-      <div className="sf-form-shell">
-        <div className="sf-form-topbar">
-          <div>
-            <h1 className="sf-form-title">Scheme Finder</h1>
-            <p className="sf-form-subtitle">
-              Welcome{user?.name ? `, ${user.name}` : ""} 👋
-            </p>
-          </div>
+    <main className="check-page">
+      <section className="form-card">
+        <h1>Check Your Eligibility</h1>
+        <p className="muted">Fill in your details. We will show the government schemes you can apply for.</p>
 
-          <button className="sf-logout-main-btn" onClick={handleLogout}>
-            Logout
-          </button>
-        </div>
-
-        <div className="sf-form-layout">
-          <div className="sf-form-card">
-            <div className="sf-card-badge">Eligibility Form</div>
-            <h2>Check your matching schemes</h2>
-            <p>
-              Fill your details to discover government schemes based on your
-              profile and preferences.
-            </p>
-
-            <Form setResults={setResults} />
-          </div>
-
-          <div className="sf-result-card-wrap">
-            <div className="sf-card-badge">Results</div>
-            <h2>Matched schemes</h2>
-            <p>
-              Your most relevant schemes will appear here with reasons and links.
-            </p>
-
-            <div className="sf-results-list">
-              {(!results || results.length === 0) && (
-                <div className="sf-empty-state">
-                  <h3>No results yet</h3>
-                  <p>Fill the form and click “Check Eligibility” to see results.</p>
-                </div>
-              )}
-
-              {results &&
-                results.map((scheme, index) => (
-                  <ResultCard key={index} scheme={scheme} />
+        <form onSubmit={submit}>
+          <div className="grid">
+            <label>
+              State
+              <select value={form.state} onChange={set("state")} required>
+                <option value="">Select state</option>
+                {STATES.map((s) => (
+                  <option key={s}>{s}</option>
                 ))}
-            </div>
+              </select>
+            </label>
+            <label>
+              Gender
+              <select value={form.gender} onChange={set("gender")} required>
+                <option value="">Select gender</option>
+                {opts.genders.map((g) => (
+                  <option key={g}>{g}</option>
+                ))}
+              </select>
+            </label>
+            <label>
+              Age (years)
+              <input type="number" min="0" max="120" placeholder="e.g. 21" value={form.age} onChange={set("age")} required />
+            </label>
+            <label>
+              Annual family income (₹)
+              <input type="number" min="0" step="1000" placeholder="e.g. 200000" value={form.income} onChange={set("income")} required />
+            </label>
+            <label>
+              Category
+              <select value={form.category} onChange={set("category")} required>
+                <option value="">Select category</option>
+                {opts.categories.map((c) => (
+                  <option key={c}>{c}</option>
+                ))}
+              </select>
+            </label>
+            <label>
+              Occupation
+              <select value={form.occupation} onChange={set("occupation")} required>
+                <option value="">Select occupation</option>
+                {opts.occupations.map((o) => (
+                  <option key={o}>{o}</option>
+                ))}
+              </select>
+            </label>
+            <label>
+              What are you looking for?
+              <select value={form.preference} onChange={set("preference")}>
+                {opts.preferences.map((p) => (
+                  <option key={p}>{p}</option>
+                ))}
+              </select>
+            </label>
+            <label className="check">
+              <input type="checkbox" checked={form.disability} onChange={set("disability")} />
+              <span>I have a disability (certificate holder)</span>
+            </label>
           </div>
-        </div>
-      </div>
-    </div>
+
+          {error && <div className="alert">{error}</div>}
+          <button className="btn btn-green btn-block" disabled={busy}>
+            {busy ? "Checking..." : "Check Eligibility"}
+          </button>
+        </form>
+      </section>
+
+      {result && (
+        <section className="results" ref={resultsRef}>
+          <div className="results-head">
+            <h2>
+              {result.count > 0
+                ? `You may be eligible for ${result.count} scheme${result.count > 1 ? "s" : ""}`
+                : "No matching schemes found"}
+            </h2>
+            <p className="muted">
+              {result.count > 0
+                ? "Tap “Open Official Website” on any scheme to apply or read the full rules on the government site."
+                : "Try changing the details, for example the category or occupation."}
+            </p>
+          </div>
+
+          {tags.length > 2 && (
+            <div className="chips">
+              {tags.map((t) => (
+                <button key={t} className={`chip ${filter === t ? "on" : ""}`} onClick={() => setFilter(t)}>
+                  {t}
+                </button>
+              ))}
+            </div>
+          )}
+
+          <div className="result-list">
+            {shown.map((s) => (
+              <ResultCard key={s.id} scheme={s} />
+            ))}
+          </div>
+
+          {result.count > 0 && (
+            <p className="disclaimer">
+              Results are a guide based on simplified rules. Final eligibility is decided by the government department, so
+              please confirm on the official website before applying.
+            </p>
+          )}
+        </section>
+      )}
+    </main>
   );
 }
-
-export default FormPage;

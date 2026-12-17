@@ -1,78 +1,82 @@
-import React, { useState, useRef, useEffect } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { useEffect, useRef, useState } from "react";
+import { Link, NavLink, useNavigate } from "react-router-dom";
+import { useAuth } from "../context/AuthContext.jsx";
 
-const Navbar = () => {
+const LINKS = [
+  { to: "/", label: "Home" },
+  { to: "/#about", label: "About" },
+  { to: "/#features", label: "Features" },
+  { to: "/#how", label: "How It Works" },
+  { to: "/#contact", label: "Contact" },
+];
+
+export default function Navbar() {
+  const { user, logout } = useAuth();
   const navigate = useNavigate();
-
-  const token = localStorage.getItem("token");
-  const user = JSON.parse(localStorage.getItem("user"));
-
+  const [menu, setMenu] = useState(false);
   const [open, setOpen] = useState(false);
-  const dropdownRef = useRef();
+  const box = useRef(null);
 
-  const handleLogout = () => {
-    localStorage.removeItem("token");
-    localStorage.removeItem("user");
-    navigate("/login");
-  };
-
-  // 👉 outside click close
   useEffect(() => {
-    const handleClickOutside = (e) => {
-      if (dropdownRef.current && !dropdownRef.current.contains(e.target)) {
-        setOpen(false);
-      }
-    };
-
-    document.addEventListener("mousedown", handleClickOutside);
-
-    return () => {
-      document.removeEventListener("mousedown", handleClickOutside);
-    };
+    const close = (e) => box.current && !box.current.contains(e.target) && setOpen(false);
+    document.addEventListener("click", close);
+    return () => document.removeEventListener("click", close);
   }, []);
 
+  const onLogout = () => {
+    logout();
+    setOpen(false);
+    navigate("/");
+  };
+
   return (
-    <nav className="sf-navbar">
-      
-      <div className="sf-nav-links">
-        <Link to="/">Home</Link>
-        <Link to="/check-scheme">Check Scheme</Link>
-      </div>
+    <header className="navbar">
+      <Link to="/" className="brand" onClick={() => setMenu(false)}>
+        <span className="brand-logo">SF</span>
+        <span>
+          <strong>Scheme Finder</strong>
+          <small>Government Benefits Discovery Platform</small>
+        </span>
+      </Link>
 
-      {!token ? (
-        <div className="sf-nav-actions">
-          <Link to="/login">Login</Link>
-          <Link to="/register">Register</Link>
-        </div>
-      ) : (
-        <div className="sf-profile-wrap" ref={dropdownRef}>
-          
-          {/* Profile Circle */}
-          <div
-            className="sf-profile-circle"
-            onClick={() => setOpen(!open)}
-          >
-            {user?.name?.charAt(0).toUpperCase()}
+      <nav className={`nav-links ${menu ? "show" : ""}`}>
+        {LINKS.map((l) => (
+          <NavLink key={l.label} to={l.to} end onClick={() => setMenu(false)}>
+            {l.label}
+          </NavLink>
+        ))}
+      </nav>
+
+      <div className="nav-actions">
+        <Link to="/check" className="btn btn-green btn-sm">
+          Check Scheme
+        </Link>
+        {user ? (
+          <div className="avatar-wrap" ref={box}>
+            <button className="avatar" onClick={() => setOpen((o) => !o)} aria-label="Account menu">
+              {user.name.trim().charAt(0).toUpperCase()}
+            </button>
+            {open && (
+              <div className="menu">
+                <div className="menu-user">
+                  <strong>{user.name}</strong>
+                  <span>{user.email}</span>
+                </div>
+                <button onClick={onLogout}>Logout</button>
+              </div>
+            )}
           </div>
-
-          {/* Dropdown */}
-          {open && (
-            <div className="sf-profile-dropdown">
-              <p className="sf-profile-name">{user?.name}</p>
-
-              <button onClick={() => navigate("/check-scheme")}>
-                Check Scheme
-              </button>
-
-              <button className="sf-logout-btn" onClick={handleLogout}>
-                Logout
-              </button>
-            </div>
-          )}
-        </div>
-      )}
-    </nav>
+        ) : (
+          <Link to="/login" className="btn btn-ghost btn-sm">
+            Login
+          </Link>
+        )}
+        <button className="hamburger" onClick={() => setMenu((m) => !m)} aria-label="Menu">
+          <span />
+          <span />
+          <span />
+        </button>
+      </div>
+    </header>
   );
-};
-
-export default Navbar;
+}

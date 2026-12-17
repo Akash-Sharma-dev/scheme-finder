@@ -1,37 +1,51 @@
-import { createContext, useContext, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import { api, tokenStore } from "../api";
 
-const AuthContext = createContext();
+const AuthContext = createContext(null);
+export const useAuth = () => useContext(AuthContext);
 
 export function AuthProvider({ children }) {
-  const [user, setUser] = useState(() => {
-    try {
-      return JSON.parse(localStorage.getItem("schemeUser"));
-    } catch {
-      return null;
-    }
-  });
+  const [user, setUser] = useState(null);
+  const [loading, setLoading] = useState(Boolean(tokenStore.get()));
+  const [notice, setNotice] = useState("");
 
-  const [token, setToken] = useState(() => localStorage.getItem("schemeToken"));
+  // On first load, check that a saved token is still valid.
+  useEffect(() => {
+    if (!tokenStore.get()) return;
+    api
+      .me()
+      .then((d) => setUser(d.user))
+      .catch(() => tokenStore.clear())
+      .finally(() => setLoading(false));
+  }, []);
 
-  const login = (userData, tokenValue) => {
-    localStorage.setItem("schemeUser", JSON.stringify(userData));
-    localStorage.setItem("schemeToken", tokenValue);
-    setUser(userData);
-    setToken(tokenValue);
-  };
+  // api.js fires this event when the server rejects the token.
+  useEffect(() => {
+    const onExpired = (e) => {
+      setUser(null);
+      setNotice(e.detail || "Session expired, please login again");
+    };
+    window.addEventListener("auth:expired", onExpired);
+    return () => window.removeEventListener("auth:expired", onExpired);
+  }, []);
 
-  const logout = () => {
-    localStorage.removeItem("schemeUser");
-    localStorage.removeItem("schemeToken");
+  const finish = useCallback((data) => {
+    tokenStore.set(data.token);
+    setUser(data.user);
+    setNotice("");
+  }, []);
+
+  const login = useCallback(async (form) => finish(await api.login(form)), [finish]);
+  const register = useCallback(async (form) => finish(await api.register(form)), [finish]);
+  const logout = useCallback(() => {
+    tokenStore.clear();
     setUser(null);
-    setToken(null);
-  };
+    setNotice("");
+  }, []);
 
-  return (
-    <AuthContext.Provider value={{ user, token, login, logout }}>
-      {children}
-    </AuthContext.Provider>
+  const value = useMemo(
+    () => ({ user, loading, notice, clearNotice: () => setNotice(""), login, register, logout }),
+    [user, loading, notice, login, register, logout]
   );
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
-
-AuthProvider.useAuth = () => useContext(AuthContext);
