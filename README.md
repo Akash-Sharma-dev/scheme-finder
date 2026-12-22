@@ -56,3 +56,4 @@ and `anyOf` (one of several rule sets must match). Then run `npm test` inside `b
 Eligibility rules are simplified and income limits are approximate. The official websites decide
 the final eligibility. Check the links in `schemes.json` once in a while, because government
 websites change their addresses.
+"# govt-scheme-finder" 
